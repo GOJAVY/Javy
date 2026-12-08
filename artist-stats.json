@@ -1,7 +1,28 @@
 {
-  "spotifyArtistUrl": null,
-  "weekOf": null,
-  "monthlyListeners": null,
-  "followers": null,
-  "topSongs": []
+  "spotifyArtistUrl": "https://open.spotify.com/artist/1No4Zx2Arc8olp03aMaySS",
+  "weekOf": "2026-12-07",
+  "monthlyListeners": 29354,
+  "followers": 2022,
+  "topSongs": [
+    {
+      "title": "bereaved",
+      "streams": 125357
+    },
+    {
+      "title": "S.H.I.T.",
+      "streams": 659206
+    },
+    {
+      "title": "stay up late",
+      "streams": 9795
+    },
+    {
+      "title": "me & u",
+      "streams": 97780
+    },
+    {
+      "title": "bite ya",
+      "streams": 108187
+    }
+  ]
 }
