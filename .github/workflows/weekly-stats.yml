@@ -1,0 +1,64 @@
+name: Weekly Spotify snapshot
+on:
+  schedule:
+    - cron: '15 15 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: weekly-artist-stats
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read public Spotify artist counts
+        run: |
+          python3 - <<'PY'
+          import base64, json, re
+          from datetime import datetime, timedelta
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from zoneinfo import ZoneInfo
+
+          path = Path("artist-stats.json")
+          old = json.loads(path.read_text())
+          now = datetime.now(ZoneInfo("America/New_York")).date()
+          week = (now - timedelta(days=now.weekday())).isoformat()
+          if old.get("weekOf") == week and old.get("monthlyListeners") is not None:
+              raise SystemExit("This week's snapshot is already recorded")
+          artist_id = "1No4Zx2Arc8olp03aMaySS"
+          url = f"https://open.spotify.com/artist/{artist_id}"
+          req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+          with urlopen(req, timeout=20) as response:
+              markup = response.read().decode()
+          embedded = re.search(r'<script\b[^>]*id="initialState"[^>]*>([^<]+)</script>', markup)
+          if not embedded:
+              raise SystemExit("Spotify did not return artist metrics; keeping the last snapshot")
+          doc = json.loads(base64.b64decode(embedded[1]))
+          artist = doc["entities"]["items"][f"spotify:artist:{artist_id}"]
+          stats = artist["stats"]
+          tracks = [item["track"] for item in artist["discography"]["topTracks"]["items"][:5]]
+          def number(value):
+              count = int(value)
+              if count < 0:
+                  raise ValueError("Unexpected negative count")
+              return count
+          snapshot = {
+              "spotifyArtistUrl": url,
+              "weekOf": week,
+              "monthlyListeners": number(stats["monthlyListeners"]),
+              "followers": number(stats["followers"]),
+              "topSongs": [{"title": track["name"], "streams": number(track["playcount"])} for track in tracks],
+          }
+          if len(snapshot["topSongs"]) != 5:
+              raise SystemExit("Spotify did not return five songs; keeping the last snapshot")
+          path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n")
+          PY
+      - name: Commit the new weekly snapshot
+        run: |
+          if git diff --quiet -- artist-stats.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artist-stats.json
+          git commit -m "Refresh GOJAVY weekly Spotify stats"
+          git push
